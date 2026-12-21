@@ -114,7 +114,7 @@ Admins can switch online payment on or off in **Website settings → Payments**.
 
 ### Option A: Vercel (website and API together, recommended)
 
-The repo is ready for Vercel: `vercel.json` builds the React site and runs the Express API as a serverless function (`api/index.js`).
+The repo is ready for Vercel services: `vercel.json` defines a `client` service (Vite, public at `/`) and a `server` service (Express, `server/src/app.js`, public at `/api`, `/uploads`, `/sitemap.xml`, `/robots.txt`).
 
 1. Push the repo to GitHub and import it in Vercel. Leave **Root Directory** as the repo root; the build settings come from `vercel.json`.
 2. Add the environment variables from `server/.env` (not `ADMIN_PASSWORD`), plus `NODE_ENV=production`, a new `JWT_SECRET`, and `CLIENT_URL` / `SITE_URL` set to your Vercel address.
