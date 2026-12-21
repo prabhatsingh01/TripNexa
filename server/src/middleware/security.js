@@ -64,7 +64,7 @@ export function errorHandler(err, _req, res, _next) {
     message = 'A referenced record does not exist.';
   } else if (err.code === 'LIMIT_FILE_SIZE') {
     status = 400;
-    message = 'Image must be 5 MB or smaller';
+    message = 'Image must be 4 MB or smaller';
   }
   if (status >= 500) {
     console.error(err);

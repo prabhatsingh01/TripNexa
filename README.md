@@ -112,23 +112,22 @@ Admins can switch online payment on or off in **Website settings → Payments**.
 
 ## 7. Deploy
 
-### Option A: one server for everything (simplest)
+### Option A: Vercel (website and API together, recommended)
 
-Works on Render, Railway, a VPS, etc.
+The repo is ready for Vercel: `vercel.json` builds the React site and runs the Express API as a serverless function (`api/index.js`).
+
+1. Push the repo to GitHub and import it in Vercel. Leave **Root Directory** as the repo root; the build settings come from `vercel.json`.
+2. Add the environment variables from `server/.env` (not `ADMIN_PASSWORD`), plus `NODE_ENV=production`, a new `JWT_SECRET`, and `CLIENT_URL` / `SITE_URL` set to your Vercel address.
+3. In the project's **Storage** tab create a **Blob** store and connect it. This adds `BLOB_READ_WRITE_TOKEN`, so images uploaded in the admin are stored in Vercel Blob (Vercel's own disk is read-only).
+4. Redeploy. Use a hosted PostgreSQL database such as Neon (run `npm run seed` once from your computer against it).
+
+### Option B: one Node server (Render, Railway, VPS)
 
 - Build command: `npm run install:all && npm run build`
 - Start command: `npm start`
 - Environment: everything from `server/.env`, plus `NODE_ENV=production`. Set `CLIENT_URL` and `SITE_URL` to your domain.
-- In production the Express server also serves the built website from `client/dist`, so the site, API, sitemap and uploads share one domain.
-- Run `npm run seed` once against the production database.
-
-### Option B: Vercel (website) + Render/Railway (API)
-
-1. **API**: deploy the `server/` folder as a Node web service. Start command `npm start`, add the server environment variables, `NODE_ENV=production`, and set `CLIENT_URL` to your Vercel domain.
-2. **Website**: import the repo in Vercel with **Root Directory** `client`, framework Vite. Add `VITE_API_URL=https://your-api-domain`. `client/vercel.json` already handles page routing.
-3. For the sitemap on the main domain, add a rewrite in `client/vercel.json` from `/sitemap.xml` to `https://your-api-domain/sitemap.xml`.
-
-**Uploaded images**: files uploaded through the admin are stored in `server/uploads/`. On hosts with temporary disks (Render free tier, Railway without a volume) attach a persistent disk/volume to that folder, or paste image URLs from a CDN instead.
+- In production the Express server also serves the built website from `client/dist`.
+- Uploaded images are stored in `server/uploads/`; attach a persistent disk to that folder.
 
 ## 8. Security notes
 
@@ -136,7 +135,7 @@ Works on Render, Railway, a VPS, etc.
 - Every form is validated in the browser and again on the server; text is sanitised and SQL uses parameterised queries.
 - Helmet security headers with a content security policy, CORS restricted to `CLIENT_URL`, rate limits on the API, forms and login.
 - Payment amounts are computed on the server and Razorpay signatures are verified with HMAC.
-- Uploads accept only real JPG/PNG/WebP/AVIF images up to 5 MB.
+- Uploads accept only real JPG/PNG/WebP/AVIF images up to 4 MB.
 - Business contact details are not hardcoded: edit them in **Admin → Website settings**.
 - The site does not promise visas. Visa notes say requirements change and must be checked with the embassy.
 
@@ -164,5 +163,3 @@ server/                 Express API
   src/services/         email, settings
   uploads/              admin uploaded images
 ```
-#   T r i p N e x a  
- 

@@ -77,12 +77,16 @@ export function mergeDeep(base, extra) {
   return out;
 }
 
+// Short cache: on serverless hosts (Vercel) several instances run at once, so each re-reads settings every 30 s.
 let cache = null;
+let cachedAt = 0;
+const CACHE_MS = 30_000;
 
 export async function getSettings() {
-  if (cache) return cache;
+  if (cache && Date.now() - cachedAt < CACHE_MS) return cache;
   const { rows } = await query("SELECT value FROM settings WHERE key = 'site'");
   cache = mergeDeep(DEFAULT_SETTINGS, rows[0]?.value || {});
+  cachedAt = Date.now();
   return cache;
 }
 

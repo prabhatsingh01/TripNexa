@@ -31,7 +31,7 @@ export default function MediaAdmin() {
 
   return (
     <>
-      <PageHeader title="Media library" subtitle="Upload images (JPG, PNG, WebP or AVIF, up to 5 MB each) and reuse them across packages, destinations and banners."
+      <PageHeader title="Media library" subtitle="Upload images (JPG, PNG, WebP or AVIF, up to 4 MB each) and reuse them across packages, destinations and banners."
         actions={<button type="button" className="btn-primary" onClick={() => ref.current.click()} disabled={busy}>{busy ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />} Upload images</button>} />
       <input ref={ref} type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={upload} />
       {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <Spinner /> : !data.items.length ? <EmptyState icon={Image} title="No uploads yet" /> : (

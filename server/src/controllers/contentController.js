@@ -3,7 +3,8 @@ import path from 'node:path';
 import env from '../config/env.js';
 import { query } from '../config/db.js';
 import { bannerFields, testimonialFields } from '../models/fields.js';
-import { UPLOAD_DIR, verifyImageBytes } from '../middleware/upload.js';
+import { del as blobDel, list as blobList, put as blobPut } from '@vercel/blob';
+import { newFileName, UPLOAD_DIR, useBlob, verifyImageBytes } from '../middleware/upload.js';
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../services/settings.js';
 import { ApiError, asyncHandler, mapRows, parsePagination } from '../utils/http.js';
 import { cleanText, EMAIL_RE, isSafeUrl, parseId } from '../utils/validate.js';
@@ -107,25 +108,55 @@ export const deleteSubscriber = asyncHandler(async (req, res) => {
 });
 
 // ---------- Uploads ----------
+// Local/VPS: files are saved in server/uploads. Vercel: files are saved in Vercel Blob (BLOB_READ_WRITE_TOKEN).
 export const uploadFiles = asyncHandler(async (req, res) => {
   const files = req.files || (req.file ? [req.file] : []);
   if (!files.length) throw new ApiError(400, 'Choose an image to upload');
-  for (const f of files) verifyImageBytes(f.path);
-  res.status(201).json({ urls: files.map((f) => `/uploads/${f.filename}`) });
+  files.forEach((f) => verifyImageBytes(f.buffer));
+  const urls = [];
+  for (const f of files) {
+    const name = newFileName(f.mimetype);
+    if (useBlob) {
+      const blob = await blobPut(`uploads/${name}`, f.buffer, { access: 'public', contentType: f.mimetype, addRandomSuffix: false });
+      urls.push(blob.url);
+    } else {
+      fs.writeFileSync(path.join(UPLOAD_DIR, name), f.buffer);
+      urls.push(`/uploads/${name}`);
+    }
+  }
+  res.status(201).json({ urls });
 });
 
 export const listUploads = asyncHandler(async (_req, res) => {
-  const files = fs
-    .readdirSync(UPLOAD_DIR)
-    .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f))
-    .map((f) => ({ url: `/uploads/${f}`, size: fs.statSync(path.join(UPLOAD_DIR, f)).size, name: f }))
-    .sort((a, b) => b.name.localeCompare(a.name));
+  if (useBlob) {
+    const items = [];
+    let cursor;
+    do {
+      const page = await blobList({ prefix: 'uploads/', cursor, limit: 1000 });
+      page.blobs.forEach((b) => items.push({ url: b.url, size: b.size, name: b.pathname.replace(/^uploads\//, '') }));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return res.json({ items: items.sort((x, y) => y.name.localeCompare(x.name)) });
+  }
+  const files = fs.existsSync(UPLOAD_DIR)
+    ? fs
+        .readdirSync(UPLOAD_DIR)
+        .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f))
+        .map((f) => ({ url: `/uploads/${f}`, size: fs.statSync(path.join(UPLOAD_DIR, f)).size, name: f }))
+        .sort((x, y) => y.name.localeCompare(x.name))
+    : [];
   res.json({ items: files });
 });
 
 export const deleteUpload = asyncHandler(async (req, res) => {
   const name = path.basename(String(req.params.name || ''));
   if (!/^[\w.-]+$/.test(name)) throw new ApiError(400, 'Invalid file');
+  if (useBlob) {
+    const { blobs } = await blobList({ prefix: `uploads/${name}`, limit: 1 });
+    if (!blobs.length) throw new ApiError(404, 'File not found');
+    await blobDel(blobs[0].url);
+    return res.json({ ok: true });
+  }
   const file = path.join(UPLOAD_DIR, name);
   if (!fs.existsSync(file)) throw new ApiError(404, 'File not found');
   fs.unlinkSync(file);
